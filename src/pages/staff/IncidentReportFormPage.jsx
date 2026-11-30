@@ -1669,6 +1669,7 @@ const IncidentReportFormPage = () => {
                   hint="Record when the scene is cleared."
                   required
                   className="w-full md:w-1/3"
+                  submitOnNow
                 />
               </>
             )}
@@ -1702,7 +1703,7 @@ const IncidentReportFormPage = () => {
                     "Complete Job Sheet"
                   ) : (
                     <>
-                      Next
+                      Clear Scene
                       <ChevronRight className="w-5 h-5" />
                     </>
                   )}

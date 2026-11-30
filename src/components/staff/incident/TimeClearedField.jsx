@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { AlertTriangle, Clock } from "lucide-react";
 import {
   minutesBetween,
@@ -17,6 +18,7 @@ const TimeClearedField = ({
   required = false,
   hint,
   className = "w-full",
+  submitOnNow = false,
 }) => {
   const duration = minutesBetween(arrivalTime, value);
   const isLong = duration !== null && duration > LONG_JOB_MINUTES;
@@ -39,9 +41,17 @@ const TimeClearedField = ({
         />
         <button
           type="button"
-          onClick={() =>
-            onChange({ target: { name: "timeCompleted", value: currentTimeHHMM() } })
-          }
+          onClick={(e) => {
+            const { form } = e.currentTarget;
+            // Flush first so the submit handler sees the new time.
+            flushSync(() =>
+              onChange({ target: { name: "timeCompleted", value: currentTimeHHMM() } }),
+            );
+            // Clicking the real button keeps its disabled (saving/uploading) guard.
+            if (submitOnNow && form.checkValidity()) {
+              form.querySelector('[type="submit"]').click();
+            }
+          }}
           className="flex items-center gap-1.5 px-3 rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors"
           title="Set to the current time"
         >
