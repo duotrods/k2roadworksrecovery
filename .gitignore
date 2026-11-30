@@ -77,3 +77,6 @@ migrate-roles-consolidation.js
 .dev.vars
 .dev.vars.*
 .wrangler/
+
+# Portfolio case study (kept local)
+/case-study

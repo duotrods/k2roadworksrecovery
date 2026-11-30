@@ -47,6 +47,15 @@ export const clearanceRateData = (incidents, vehicleTypes) => {
     }));
 };
 
+// Share of jobs marked completed. Stood-down jobs were never attended, so they
+// count neither way. null when there is nothing to measure.
+export const completionRate = (incidents) => {
+  const jobs = (incidents || []).filter((i) => i.status !== "stood_down");
+  if (!jobs.length) return null;
+  const completed = jobs.filter((i) => i.status === "completed").length;
+  return { completed, total: jobs.length, pct: Math.round((completed / jobs.length) * 100) };
+};
+
 // Month-by-month recovery report (the client's own Excel reporting layout).
 // "Recoveries" are Light + Heavy recovery jobs; clearance rate is the share of
 // those cleared within an hour. Rates are fractions (0-1), or null when a

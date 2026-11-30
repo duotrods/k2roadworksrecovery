@@ -5,6 +5,7 @@ import {
   clearanceBucket,
   clearanceRateData,
   monthlyRecoverySummary,
+  completionRate,
 } from "../incidentStats";
 
 describe("countVehicles", () => {
@@ -136,5 +137,18 @@ describe("monthlyRecoverySummary", () => {
     expect(r.months).toHaveLength(2);
     expect(r.totalRecoveries).toBe(0);
     expect(r.overallClearance).toBeNull();
+  });
+});
+
+describe("completionRate", () => {
+  it("is null when there are no jobs to measure", () => {
+    expect(completionRate([])).toBeNull();
+    expect(completionRate(undefined)).toBeNull();
+    expect(completionRate([{ status: "stood_down" }])).toBeNull();
+  });
+
+  it("counts completed jobs and leaves stood-down jobs out", () => {
+    const jobs = ["completed", "completed", "live", "stood_down"].map((status) => ({ status }));
+    expect(completionRate(jobs)).toEqual({ completed: 2, total: 3, pct: 67 });
   });
 });

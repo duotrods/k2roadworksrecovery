@@ -112,7 +112,7 @@ const SignUpForm = () => {
     <div className="w-full max-w-md p-6 sm:p-8 bg-white rounded-xl shadow-lg">
       <h3 className="text-2xl font-bold text-gray-800">Create Account</h3>
       <p className="mb-6 mt-1 text-sm font-medium text-gray-500">
-        Let's create your account for LENSE.
+        Let's create your account for K2 Recovery.
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-4">

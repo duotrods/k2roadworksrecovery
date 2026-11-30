@@ -235,7 +235,7 @@ const ClientSidebarLayout = ({ children, basePath: basePathProp }) => {
           <button onClick={() => setMobileOpen(true)} className="p-1 rounded-lg hover:bg-gray-100">
             <Menu className="w-6 h-6 text-gray-600" />
           </button>
-          <img src={headerLogo} alt="Lens by Chellan" className="h-7" />
+          <img src={headerLogo} alt="K2 Recovery" className="h-7" />
         </div>
         <main id="client-main-scroll" className="flex-1 overflow-y-auto bg-gray-50 px-5 py-5 md:px-10 md:py-6 lg:p-8">
           {children}

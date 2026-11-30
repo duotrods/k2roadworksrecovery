@@ -107,17 +107,29 @@ export function usePaginatedCompletedIncidents(schemeId, pageSize = 10) {
 
   // Page cache: stores fetched page data so revisiting a page costs 0 reads
   const pageCacheRef = useRef({});
+  // Lets a response for a previously selected scheme be ignored.
+  const schemeRef = useRef(schemeId);
 
   const totalPages = Math.ceil(totalCount / pageSize);
 
-  // Fetch total count once
-  useEffect(() => {
+  const fetchCount = useCallback(() => {
     if (!schemeId) return;
-
     clientDataService.getCompletedIncidentsCount(schemeId)
-      .then(setTotalCount)
+      .then((count) => { if (schemeRef.current === schemeId) setTotalCount(count); })
       .catch(console.error);
   }, [schemeId]);
+
+  // New scheme: drop everything held for the old one, then count. Must stay
+  // above the first-page effect so the cache is empty before that fetch.
+  useEffect(() => {
+    schemeRef.current = schemeId;
+    pageCacheRef.current = {};
+    setCursors([]);
+    setCurrentPage(1);
+    setTotalCount(0);
+    setIncidents([]);
+    fetchCount();
+  }, [schemeId, fetchCount]);
 
   // Fetch page data (checks cache first, only hits Supabase on cache miss)
   const fetchPage = useCallback(async (page) => {
@@ -145,6 +157,7 @@ export function usePaginatedCompletedIncidents(schemeId, pageSize = 10) {
         pageSize,
         lastDoc
       );
+      if (schemeRef.current !== schemeId) return;
 
       setIncidents(result.incidents);
       setHasMore(result.hasMore);
@@ -165,9 +178,9 @@ export function usePaginatedCompletedIncidents(schemeId, pageSize = 10) {
       }
     } catch (err) {
       console.error("Error fetching paginated incidents:", err);
-      setError(err);
+      if (schemeRef.current === schemeId) setError(err);
     } finally {
-      setLoading(false);
+      if (schemeRef.current === schemeId) setLoading(false);
     }
   }, [schemeId, pageSize, cursors]);
 
@@ -206,10 +219,8 @@ export function usePaginatedCompletedIncidents(schemeId, pageSize = 10) {
     setCursors([]);
     pageCacheRef.current = {}; // Clear cache since data changed
     fetchPage(1);
-    if (schemeId) {
-      clientDataService.getCompletedIncidentsCount(schemeId).then(setTotalCount).catch(console.error);
-    }
-  }, [fetchPage, schemeId]);
+    fetchCount();
+  }, [fetchPage, fetchCount]);
 
   return {
     incidents,

@@ -3,6 +3,7 @@ import { supabase } from "../config/supabase";
 import { AppError } from "../utils/errorHandling";
 import { isVideoFile } from "../utils/fileType";
 import { fromIncidentRow } from "../utils/incidentRowMapper";
+import { completionRate } from "../utils/incidentStats";
 import { subscribeRealtimeList } from "../utils/realtimeSubscription";
 
 // "YYYY-MM-DD" as a local-midnight Date. new Date("YYYY-MM-DD") is UTC
@@ -77,7 +78,7 @@ class ClientDataService {
     try {
       let q = supabase
         .from("incident_reports")
-        .select("id, reference_id, marker_post, time, created_at")
+        .select("id, reference_id, marker_post, time, time_completed, actual_fault, created_at")
         .overlaps("scheme_ids", [schemeId])
         .eq("status", "completed")
         .order("created_at", { ascending: false })
@@ -206,7 +207,7 @@ class ClientDataService {
       // Get recent incidents
       const { data, error } = await supabase
         .from("incident_reports")
-        .select("actual_fault, vehicle_allocated, job_source, vehicle_type, driver_on_scene, police_on_scene, nh_on_scene, ripv_on_scene, time_onsite_to_cleared, time_spotted_to_on, marker_post, created_at, status")
+        .select("actual_fault, vehicle_allocated, job_source, vehicle_type, driver_on_scene, police_on_scene, nh_on_scene, ripv_on_scene, time_onsite_to_cleared, time_spotted_to_on, marker_post, affected_lanes, created_at, status")
         .overlaps("scheme_ids", [schemeId])
         .gte("created_at", startDate.toISOString());
       if (error) throw error;
@@ -221,6 +222,8 @@ class ClientDataService {
         incidentsByType: this.groupByField(incidents, "actualFault"),
         vehiclesDispatched: incidents.filter((i) => i.vehicleAllocated).length,
         spottedBy: this.groupByField(incidents, "jobSource"),
+        incidentsByLane: this.groupByField(incidents, "affectedLanes"),
+        completion: completionRate(incidents),
         vehicleTypes: this.groupByField(incidents, "vehicleType"),
         vehicleTypesDispatched: this.groupByField(incidents, "vehicleAllocated"),
         emergencyServices: this.groupByBooleanFlags(incidents, {

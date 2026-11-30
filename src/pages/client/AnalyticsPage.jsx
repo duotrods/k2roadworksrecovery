@@ -10,6 +10,7 @@ import {
   TrendingUp, AlertTriangle, Car, Camera, Clock,
   MapPin, Calendar, Filter
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 const AnalyticsPage = () => {
   const { userProfile } = useAuth();
@@ -20,33 +21,34 @@ const AnalyticsPage = () => {
 
   useEffect(() => {
     const activeScheme = userProfile?.activeSchemeId || userProfile?.schemeId;
-    if (activeScheme) {
-      loadAnalyticsData();
-    }
+    if (!activeScheme) return;
+
+    let stale = false; // a slower, older request must not overwrite a newer one
+    const days = parseInt(dateRange);
+    setLoading(true);
+
+    Promise.all([
+      clientDataService.getSchemeStats(activeScheme, days),
+      clientDataService.getTimeSeriesData(activeScheme, days)
+    ])
+      .then(([schemeStats, weeklyData]) => {
+        if (stale) return;
+        setStats(schemeStats);
+        setTimeSeriesData(weeklyData);
+      })
+      .catch((error) => {
+        if (stale) return;
+        console.error('Failed to load analytics data:', error);
+        setStats(null);
+        setTimeSeriesData([]);
+        toast.error('Failed to load analytics data');
+      })
+      .finally(() => {
+        if (!stale) setLoading(false);
+      });
+
+    return () => { stale = true; };
   }, [userProfile?.activeSchemeId, userProfile?.schemeId, dateRange]);
-
-  const loadAnalyticsData = async () => {
-    try {
-      setLoading(true);
-      const activeScheme = userProfile.activeSchemeId || userProfile.schemeId;
-      const [schemeStats, weeklyData] = await Promise.all([
-        clientDataService.getSchemeStats(activeScheme),
-        clientDataService.getTimeSeriesData(activeScheme, parseInt(dateRange))
-      ]);
-
-      setStats(schemeStats);
-      setTimeSeriesData(weeklyData);
-    } catch (error) {
-      console.error('Failed to load analytics data:', error);
-      // Import toast if not already imported
-      const toast = (await import('react-hot-toast')).default;
-      if (error.message?.includes('index') || error.cause?.message?.includes('index')) {
-        toast.error('Firebase indexes are still building. Please wait 5-10 minutes and refresh.');
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
 
   // Transform stats data for charts
   const incidentTypeData = stats?.incidentsByType
@@ -63,11 +65,14 @@ const AnalyticsPage = () => {
 
   const COLORS = ['#0865ad', '#0891b2', '#8b5cf6', '#f59e0b', '#ef4444', '#10b981'];
 
+  const show = (value) => (loading ? '...' : value ?? 'N/A');
+  const avgResponse = stats?.avgTimeToSite != null ? `${stats.avgTimeToSite} min` : null;
+  const completion = stats?.completion;
+
   const statsCards = [
     {
       title: 'Total Incidents',
-      value: loading ? '...' : (stats?.totalIncidents || 0).toString(),
-      change: '+12%',
+      value: show(stats?.totalIncidents),
       icon: AlertTriangle,
       color: 'text-orange-500',
       bgColor: 'bg-orange-50',
@@ -75,8 +80,7 @@ const AnalyticsPage = () => {
     },
     {
       title: 'Vehicles Dispatched',
-      value: loading ? '...' : (stats?.vehiclesDispatched || 0).toString(),
-      change: '+8%',
+      value: show(stats?.vehiclesDispatched),
       icon: Car,
       color: 'text-blue-500',
       bgColor: 'bg-blue-50',
@@ -84,12 +88,11 @@ const AnalyticsPage = () => {
     },
     {
       title: 'Avg Response Time',
-      value: '8.2 min',
-      change: '-5%',
+      value: show(avgResponse),
       icon: Clock,
       color: 'text-teal-500',
       bgColor: 'bg-teal-50',
-      description: 'Average response'
+      description: 'Receipt to arrival'
     },
   ];
 
@@ -126,13 +129,10 @@ const AnalyticsPage = () => {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 mb-8">
           {statsCards.map((stat, index) => (
             <div key={index} className="bg-white rounded-xl shadow-lg p-4 sm:p-6 hover:shadow-xl transition-shadow">
-              <div className="flex items-center justify-between mb-3 sm:mb-4">
+              <div className="flex mb-3 sm:mb-4">
                 <div className={`p-2 sm:p-3 rounded-lg ${stat.bgColor}`}>
                   <stat.icon className={`w-5 h-5 sm:w-6 sm:h-6 ${stat.color}`} />
                 </div>
-                <span className={`text-xs sm:text-sm font-semibold ${stat.change.startsWith('+') ? 'text-green-600' : 'text-red-600'}`}>
-                  {stat.change}
-                </span>
               </div>
               <h3 className="text-gray-500 text-xs sm:text-sm font-medium mb-1">{stat.title}</h3>
               <p className="text-2xl font-bold text-gray-800 mb-1">{stat.value}</p>
@@ -198,7 +198,7 @@ const AnalyticsPage = () => {
               <h3 className="text-lg font-bold text-gray-800">Lane Affected Analysis</h3>
             </div>
             <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={laneAffectedData}>
+              <BarChart data={laneAffectedData.length > 0 ? laneAffectedData : [{ name: 'No Data', count: 0 }]}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="name" />
                 <YAxis />
@@ -243,9 +243,8 @@ const AnalyticsPage = () => {
                 <h4 className="font-semibold text-blue-800">Response Efficiency</h4>
               </div>
               <div className="mt-4">
-                <p className="text-2xl font-bold text-blue-700">8.2 min</p>
-                <p className="text-xs text-gray-600 mt-1">Average response time</p>
-                <p className="text-xs text-green-600 mt-2">↓ 5% improvement</p>
+                <p className="text-2xl font-bold text-blue-700">{show(avgResponse)}</p>
+                <p className="text-xs text-gray-600 mt-1">Average time from receipt to arrival</p>
               </div>
             </div>
 
@@ -256,9 +255,13 @@ const AnalyticsPage = () => {
                 <h4 className="font-semibold text-orange-800">Incident Resolution</h4>
               </div>
               <div className="mt-4">
-                <p className="text-2xl font-bold text-orange-700">92%</p>
+                <p className="text-2xl font-bold text-orange-700">{show(completion && `${completion.pct}%`)}</p>
                 <p className="text-xs text-gray-600 mt-1">Resolution rate</p>
-                <p className="text-xs text-green-600 mt-2">↑ 12% improvement</p>
+                {!loading && completion && (
+                  <p className="text-xs text-gray-500 mt-2">
+                    {completion.completed} of {completion.total} jobs completed (stood-down jobs excluded)
+                  </p>
+                )}
               </div>
             </div>
           </div>

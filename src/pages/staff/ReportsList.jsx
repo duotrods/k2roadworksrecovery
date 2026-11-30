@@ -26,7 +26,7 @@ import {
   getViewerSchemeScope,
 } from "../../utils/schemes";
 import { getStaffBasePath } from "../../utils/constants";
-import { getVehicleAllocatedColors } from "../../utils/incidentForm";
+import { getVehicleAllocatedColors, formatDateToBritish } from "../../utils/incidentForm";
 
 // Module-level variable — survives component unmount/remount, no serialization needed
 let _dashRestore = null;
@@ -324,21 +324,6 @@ const ReportsList = () => {
     }
   };
 
-  const formatDate = (dateString) => {
-    if (!dateString) return "";
-    // If it's already a string (form.date), return as-is or format it
-    if (typeof dateString === "string") {
-      return dateString;
-    }
-    // If it's a timestamp, convert it
-    const date = dateString.toDate();
-    return date.toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "long",
-      year: "numeric",
-    });
-  };
-
   const getFormTypeIcon = (type, vehicleAllocated) => {
     switch (type) {
       case "Recovery Job Sheet":
@@ -385,7 +370,7 @@ const ReportsList = () => {
     }
     // Fallback to createdAt
     if (form.createdAt) {
-      return formatDate(form.createdAt);
+      return formatDateToBritish(form.createdAt);
     }
     return "N/A";
   };

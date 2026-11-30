@@ -133,3 +133,30 @@ The PWA can't: `watchPosition` + wake lock are foreground-only.
 Cause: the three `sendReportCopyEmail` functions built the PDF from form data (no `createdAt`).
 - [x] Generate the emailed PDF from the saved record (`staffService.get…ById`) in the incident, cabin and vehicle forms
 - [ ] USER: submit one of each on a real account and check the emailed Report Date / Time
+
+---
+
+# Task: Fix the five defects found while building the case study
+
+Root causes
+1. Client Analytics: figures typed into the page; `getSchemeStats` not given the date range; lanes never queried.
+2. Completed incidents: both boards read `timeSpotted`/`timeCleared`, which are not columns; query omitted `time_completed`.
+3. Completed list kept the previous scheme's page cache, cursors, page number and late responses.
+4. Staff report list: date formatter written for Firestore timestamps, returned ISO strings unchanged.
+5. Old Lense/Chellan logo, text and sample files left from the earlier codebase.
+
+## Plan
+- [x] Failing test, then `completionRate` helper
+- [x] Analytics: real figures, date range applied, lane chart fed
+- [x] Live incidents: real time columns, "Received · Cleared"
+- [x] Reset hook state on scheme change; ignore late responses
+- [x] Format cabin check date
+- [x] Replace old branding; staff Documents shows "Coming soon"
+- [x] Browser checks, unit tests, lint, build
+- [x] Retake case study screenshots and update its captions
+
+## Review
+- 99/99 unit tests (2 new, `completionRate`), production build OK, no new lint messages (1 old one resolved).
+- 25 browser checks against a fake backend: 20 failed before the fix, 0 after. 4 scheme-switch checks pass; 3 fail on the old hook.
+- Also fixed: date filter ignored by the analytics cards; reset page buttons moved from old teal to brand blue.
+- NOT verified against the real database or on a device. Client Analytics and both Documents pages have no menu link.

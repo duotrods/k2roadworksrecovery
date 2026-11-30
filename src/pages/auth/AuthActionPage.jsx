@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../config/supabase';
 import { CheckCircle, XCircle, Loader2 } from 'lucide-react';
-import headerLogo from '../../assets/headerlogo.svg';
+import headerLogo from '../../assets/k2logo.png';
 
 // Landing page for Supabase's password-recovery email link. Unlike
 // Firebase's oobCode flow (verify code -> then reset), Supabase establishes
@@ -72,7 +72,7 @@ const AuthActionPage = () => {
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
-          <img src={headerLogo} alt="Lens by Chellan" className="h-12 mx-auto mb-4" />
+          <img src={headerLogo} alt="K2 Recovery" className="h-12 mx-auto mb-4" />
         </div>
 
         {/* Card */}
@@ -84,7 +84,7 @@ const AuthActionPage = () => {
           {/* Loading State */}
           {status === 'loading' && (
             <div className="text-center">
-              <Loader2 className="w-12 h-12 text-teal-500 animate-spin mx-auto mb-4" />
+              <Loader2 className="w-12 h-12 text-brand-500 animate-spin mx-auto mb-4" />
               <p className="text-gray-600">Processing your request...</p>
             </div>
           )}
@@ -98,7 +98,7 @@ const AuthActionPage = () => {
               <p className="text-gray-700 mb-6">{message}</p>
               <button
                 onClick={() => navigate('/signin')}
-                className="w-full bg-teal-500 hover:bg-teal-600 text-white font-semibold py-3 px-6 rounded-lg transition-colors"
+                className="w-full bg-brand-500 hover:bg-brand-600 text-white font-semibold py-3 px-6 rounded-lg transition-colors"
               >
                 Go to Login
               </button>
@@ -114,7 +114,7 @@ const AuthActionPage = () => {
               <p className="text-gray-700 mb-6">{message}</p>
               <button
                 onClick={() => navigate('/signin')}
-                className="w-full bg-teal-500 hover:bg-teal-600 text-white font-semibold py-3 px-6 rounded-lg transition-colors"
+                className="w-full bg-brand-500 hover:bg-brand-600 text-white font-semibold py-3 px-6 rounded-lg transition-colors"
               >
                 Go to Login
               </button>
@@ -142,7 +142,7 @@ const AuthActionPage = () => {
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
                   placeholder="Enter new password"
                   required
                   minLength={6}
@@ -157,7 +157,7 @@ const AuthActionPage = () => {
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
                   placeholder="Confirm new password"
                   required
                   minLength={6}
@@ -167,7 +167,7 @@ const AuthActionPage = () => {
               <button
                 type="submit"
                 disabled={isResetting}
-                className="w-full bg-teal-500 hover:bg-teal-600 text-white font-semibold py-3 px-6 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="w-full bg-brand-500 hover:bg-brand-600 text-white font-semibold py-3 px-6 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {isResetting ? (
                   <>

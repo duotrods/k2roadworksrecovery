@@ -6,6 +6,7 @@ import { Eye, Download, Radio, CheckCircle, ArrowLeft, ChevronLeft, ChevronRight
 import { toast } from 'react-hot-toast';
 import { generateReportPDF } from '../../utils/pdfGenerator';
 import { clientDataService } from '../../services/clientDataService';
+import { minutesBetween, formatMinutes } from '../../utils/incidentForm';
 import { SCHEMES } from "../../utils/schemes";
 
 const LiveIncidentsPage = () => {
@@ -101,26 +102,6 @@ const LiveIncidentsPage = () => {
     const days = Math.floor(hours / 24);
     if (days < 7) return `${days}d ago`;
     return then.toLocaleDateString('en-GB');
-  };
-
-  const calculateDuration = (startTime, endTime) => {
-    if (!startTime || !endTime) return null;
-
-    const parseTime = (time) => {
-      if (!time) return null;
-      const [hours, minutes] = time.split(':').map(Number);
-      return hours * 60 + minutes;
-    };
-
-    const start = parseTime(startTime);
-    const end = parseTime(endTime);
-
-    if (start === null || end === null) return null;
-
-    let diff = end - start;
-    if (diff < 0) diff += 24 * 60;
-
-    return `${diff}m`;
   };
 
   const refOf = (incident) =>
@@ -302,8 +283,8 @@ const LiveIncidentsPage = () => {
                     <>
                       <div className="space-y-3 p-3 overflow-y-auto">
                         {completedIncidents.map((incident) => {
-                          const duration = calculateDuration(incident.timeSpotted, incident.timeCleared);
-                          const detail = [incident.incidentType, duration && `${duration}`]
+                          const minutes = minutesBetween(incident.time, incident.timeCompleted);
+                          const detail = [incident.actualFault, minutes !== null && formatMinutes(minutes)]
                             .filter(Boolean)
                             .join(' · ');
                           return (
@@ -324,7 +305,7 @@ const LiveIncidentsPage = () => {
                                   </span>
                                 </div>
                                 <p className="mt-1 text-sm text-gray-500">
-                                  Spotted {incident.timeSpotted || 'N/A'} · Cleared {incident.timeCleared || 'N/A'}
+                                  Received {incident.time || 'N/A'} · Cleared {incident.timeCompleted || 'N/A'}
                                 </p>
                                 {detail && (
                                   <span className="mt-2 inline-flex rounded-md bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600">
