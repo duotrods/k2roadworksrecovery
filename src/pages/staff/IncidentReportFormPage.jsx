@@ -23,6 +23,8 @@ import SignaturePad from "../../components/staff/incident/SignaturePad";
 import StandDownConfirmModal from "../../components/staff/incident/StandDownConfirmModal";
 import LocationSharingBanner from "../../components/staff/incident/LocationSharingBanner";
 import { useJobTracking } from "../../hooks/useJobTracking";
+import { useShift } from "../../hooks/useShift";
+import { isLocationSupported } from "../../utils/locationFeed";
 import LongDurationConfirmModal from "../../components/staff/incident/LongDurationConfirmModal";
 import DriverDelayedModal from "../../components/staff/incident/DriverDelayedModal";
 import TimeClearedField from "../../components/staff/incident/TimeClearedField";
@@ -125,6 +127,7 @@ const IncidentReportFormPage = () => {
   const postActionPath = isAdmin ? "/dashboard/admin/staff-reports" : basePath;
   const [searchParams] = useSearchParams();
   const editId = searchParams.get("edit");
+  const { onDuty, setOnDuty } = useShift();
   const [loading, setLoading] = useState(false);
   // Step 2 (On Scene) and Step 3 (Drop-Off Sheet) each get their own staging
   // array so "Arrival Images" and "Unloaded Images" never bleed into each
@@ -586,9 +589,12 @@ const IncidentReportFormPage = () => {
         firstName: formData.firstName.trim(),
       };
 
-      if (editId) {
+      // liveIncidentId: after Back on a new job the sheet already exists, so
+      // update it rather than creating a second one.
+      const existingId = editId || liveIncidentId;
+      if (existingId) {
         await staffService.updateIncidentReport(
-          editId,
+          existingId,
           step1Data,
           userProfile.uid,
           userProfile.displayName,
@@ -603,7 +609,16 @@ const IncidentReportFormPage = () => {
             "live", // Status = live
           );
 
-        toast.success("Job Sheet started! Please complete it once the job is done.");
+        // Put the operator on duty so the truck shows on the control map for
+        // the whole job, not only while this screen is open.
+        const goingOnDuty = !isAdmin && !onDuty && isLocationSupported();
+        if (goingOnDuty) setOnDuty(true);
+
+        toast.success(
+          goingOnDuty
+            ? "Job Sheet started! You're now on duty, so control can see your location."
+            : "Job Sheet started! Please complete it once the job is done.",
+        );
 
         setLiveIncidentId(newIncidentId);
         setExistingReferenceId(newRefId);
@@ -1324,10 +1339,10 @@ const IncidentReportFormPage = () => {
             className="w-full sm:w-auto px-4 sm:px-8 py-2.5 sm:py-3 bg-brand-500 text-white rounded-lg hover:bg-brand-700 disabled:opacity-50 transition-colors font-semibold flex items-center justify-center gap-2"
           >
             {loading ? (
-              editId ? "Saving..." : "Creating..."
+              editId || liveIncidentId ? "Saving..." : "Creating..."
             ) : (
               <>
-                {editId ? "Next" : "Create Job Sheet"}
+                {editId || liveIncidentId ? "Next" : "Create Job Sheet"}
                 <ChevronRight className="w-5 h-5" />
               </>
             )}
