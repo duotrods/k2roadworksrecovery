@@ -276,7 +276,7 @@ const IncidentReportFormPage = () => {
         if (report.status === "live") {
           setCurrentStep(report.currentStep || 2);
           setIsEditingLiveIncident(true);
-          setIsOwnJob(report.submittedBy === userProfile.uid);
+          setIsOwnJob(report.submittedBy?.userId === userProfile.uid);
         }
       } else {
         toast.error("Form not found");

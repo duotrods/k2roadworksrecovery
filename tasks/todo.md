@@ -160,3 +160,12 @@ Root causes
 - 25 browser checks against a fake backend: 20 failed before the fix, 0 after. 4 scheme-switch checks pass; 3 fail on the old hook.
 - Also fixed: date filter ignored by the analytics cards; reset page buttons moved from old teal to brand blue.
 - NOT verified against the real database or on a device. Client Analytics and both Documents pages have no menu link.
+
+---
+
+# Task: Truck missing on the K2 map and Lense
+- [x] Root cause: reopening your own live job compared `submittedBy` (an object) with a user id, so tracking never started
+- [x] Lense endpoint (approved): on-duty operators for the whole live M3 job, plus available on-duty operators; no identity, no demo/archived
+- [x] 108/108 tests, endpoint run against a faked Supabase, functions bundle compiles
+- [ ] USER: push to deploy; build Android 1.2 for the reopen fix; check a real phone and the Lense map
+- [ ] Optional: Lense map wording and green "available" pins (lensebychellan repo, untouched)
