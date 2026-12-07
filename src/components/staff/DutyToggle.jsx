@@ -14,7 +14,7 @@ const DutyToggle = () => {
   const warning =
     status === "denied"
       ? isNative
-        ? "Location is blocked, so control can't see where you are. Allow location (and notifications) for this app."
+        ? "Location is blocked, so control can't see where you are. Turn on your phone's Location, and allow Precise location (and notifications) for this app."
         : "Location is blocked, so control can't see where you are. Allow location for this site in your browser settings."
       : status === "unavailable"
         ? "This device can't share its location."

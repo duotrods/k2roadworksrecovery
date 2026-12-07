@@ -23,7 +23,7 @@ const LocationSharingBanner = ({ status }) => {
         <MapPinOff className="h-4 w-4 shrink-0" />
         {status === "denied"
           ? isNative
-            ? "Location is blocked, so control can't see where you are. Allow location (and notifications) for this app, then reopen the job. You can still complete the job."
+            ? "Location is blocked, so control can't see where you are. Turn on your phone's Location, and allow Precise location (and notifications) for this app, then reopen the job. You can still complete the job."
             : "Location is blocked, so control can't see where you are. Allow location for this site in your browser settings. You can still complete the job."
           : "This device can't share its location. You can still complete the job."}
         {isNative && status === "denied" && (

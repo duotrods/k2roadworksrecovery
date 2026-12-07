@@ -35,6 +35,7 @@ import {
   formatDateToBritish,
   calculateTimeDifferences,
   minutesBetween,
+  currentTimeHHMM,
   LONG_JOB_MINUTES,
   DRIVER_DELAY_MINUTES,
   SERVICE_ACCEPTANCE_STATEMENTS,
@@ -129,13 +130,10 @@ const IncidentReportFormPage = () => {
   const editId = searchParams.get("edit");
   const { onDuty, setOnDuty } = useShift();
   const [loading, setLoading] = useState(false);
-  // Step 2 (On Scene) and Step 3 (Drop-Off Sheet) each get their own staging
-  // array so "Arrival Images" and "Unloaded Images" never bleed into each
-  // other's upload box. Each entry is uploaded eagerly the moment it's added,
-  // so by the time the operator hits "Next" the upload is usually already done.
+  // Drop-Off uploads are staged here and uploaded eagerly the moment they're
+  // added, so by the time the operator hits "Next" they're usually done.
   // Entry shape: { id, file, status: 'uploading'|'done'|'error', result, error }
   // where `result` is the persisted-file descriptor once the upload succeeds.
-  const [arrivalFiles, setArrivalFiles] = useState([]);
   const [dropoffFiles, setDropoffFiles] = useState([]);
   // Tracks the in-flight upload promise per staged-file id so Next/Save/Submit
   // can await whatever is still uploading. Each promise resolves to the entry's
@@ -323,14 +321,6 @@ const IncidentReportFormPage = () => {
     });
   };
 
-  const filesForStage = (stage) =>
-    stage === "arrival" ? arrivalFiles : dropoffFiles;
-
-  const setFilesForStage = (stage, updater) => {
-    if (stage === "arrival") setArrivalFiles(updater);
-    else setDropoffFiles(updater);
-  };
-
   // Kicks off compress + upload for one staged entry in the background and
   // records its promise so Next/Save/Submit can await it. Resolves (never
   // rejects) with the outcome; the entry's status in state is updated too.
@@ -351,13 +341,13 @@ const IncidentReportFormPage = () => {
           fileType,
           stage,
         };
-        setFilesForStage(stage, (prev) =>
+        setDropoffFiles((prev) =>
           prev.map((e) => (e.id === id ? { ...e, status: "done", result } : e)),
         );
         return { id, status: "done", result };
       } catch (error) {
         console.error("Background upload failed:", error);
-        setFilesForStage(stage, (prev) =>
+        setDropoffFiles((prev) =>
           prev.map((e) =>
             e.id === id ? { ...e, status: "error", error } : e,
           ),
@@ -378,15 +368,15 @@ const IncidentReportFormPage = () => {
       result: null,
       error: null,
     }));
-    setFilesForStage(stage, (prev) => [...prev, ...entries]);
+    setDropoffFiles((prev) => [...prev, ...entries]);
     entries.forEach((entry) => startUpload(stage, entry.id, entry.file));
   };
 
   // Re-attempts a failed upload for a single staged entry.
   const retryUpload = (stage, id) => {
-    const entry = filesForStage(stage).find((e) => e.id === id);
+    const entry = dropoffFiles.find((e) => e.id === id);
     if (!entry) return;
-    setFilesForStage(stage, (prev) =>
+    setDropoffFiles((prev) =>
       prev.map((e) => (e.id === id ? { ...e, status: "uploading", error: null } : e)),
     );
     startUpload(stage, id, entry.file);
@@ -433,7 +423,7 @@ const IncidentReportFormPage = () => {
   };
 
   const removeFile = (stage, id) => {
-    setFilesForStage(stage, (prev) => prev.filter((e) => e.id !== id));
+    setDropoffFiles((prev) => prev.filter((e) => e.id !== id));
     delete uploadPromisesRef.current[id];
   };
 
@@ -447,7 +437,7 @@ const IncidentReportFormPage = () => {
   // Derived from the staged entries so the Next/Save/Submit buttons can reflect
   // background upload state: block while anything is still uploading, and while
   // any upload has failed (operator must retry or remove it first).
-  const stagedEntries = [...arrivalFiles, ...dropoffFiles];
+  const stagedEntries = dropoffFiles;
   const isUploading = stagedEntries.some((e) => e.status === "uploading");
   const hasUploadErrors = stagedEntries.some((e) => e.status === "error");
   const uploadsBusy = isUploading || hasUploadErrors;
@@ -499,12 +489,10 @@ const IncidentReportFormPage = () => {
 
   // Files upload eagerly as they're added (see startUpload), so by "Next" time
   // most are already done. This just awaits whatever is still in flight and
-  // returns the finished descriptors, tagged with their step so "Arrival
-  // Images" (Step 2) and "Unloaded Images" (Step 3) stay separate once merged
-  // into formData.files. Throws if any staged upload failed, so the caller
-  // never advances/persists with a missing required image.
+  // returns the finished descriptors. Throws if any staged upload failed, so the
+  // caller never advances/persists with a missing required image.
   const collectStagedUploads = async () => {
-    const staged = [...arrivalFiles, ...dropoffFiles];
+    const staged = dropoffFiles;
     if (staged.length === 0) return [];
 
     const outcomes = await Promise.all(
@@ -541,12 +529,12 @@ const IncidentReportFormPage = () => {
   // nextStep is the step the operator is resuming at next time they reopen
   // this report (e.g. Step 2's "Next" passes 3), so current_step in the DB
   // always reflects where they actually left off, not a hardcoded step.
-  const persistProgress = async (nextStep) => {
+  const persistProgress = async (nextStep, changes) => {
     const incidentId = editId || liveIncidentId;
     if (!incidentId) return;
 
     const uploadedFiles = await collectStagedUploads();
-    const updateData = { ...formData, currentStep: nextStep };
+    const updateData = { ...formData, ...changes, currentStep: nextStep };
 
     if (uploadedFiles.length > 0) {
       updateData.files = [...(formData.files || []), ...uploadedFiles];
@@ -565,7 +553,6 @@ const IncidentReportFormPage = () => {
 
     if (uploadedFiles.length > 0) {
       setFormData((prev) => ({ ...prev, files: updateData.files }));
-      setArrivalFiles([]);
       setDropoffFiles([]);
       uploadPromisesRef.current = {};
     }
@@ -697,6 +684,14 @@ const IncidentReportFormPage = () => {
     );
   };
 
+  // Likely an AM/PM misclick (e.g. 01:04 instead of 13:04) — confirm first.
+  const confirmIfLongJob = () => {
+    const jobMinutes = minutesBetween(formData.timeOfArrival, formData.timeCompleted);
+    const isLong = jobMinutes !== null && jobMinutes > LONG_JOB_MINUTES;
+    if (isLong) setShowLongDurationConfirm(true);
+    return isLong;
+  };
+
   const handleStep2Next = async (e) => {
     e.preventDefault();
 
@@ -713,13 +708,7 @@ const IncidentReportFormPage = () => {
         return;
       }
     } else {
-      if (
-        !formData.timeOfArrival ||
-        !formData.markerPost ||
-        !formData.track ||
-        !formData.affectedLanes ||
-        !formData.timeCompleted
-      ) {
+      if (!formData.timeOfArrival) {
         toast.error("Please fill in all required fields for On Scene");
         return;
       }
@@ -753,12 +742,8 @@ const IncidentReportFormPage = () => {
       }
     }
 
-    // Likely an AM/PM misclick (e.g. 01:04 instead of 13:04) — confirm first.
-    const jobMinutes = minutesBetween(formData.timeOfArrival, formData.timeCompleted);
-    if (jobMinutes !== null && jobMinutes > LONG_JOB_MINUTES) {
-      setShowLongDurationConfirm(true);
-      return;
-    }
+    // RIPV completes here; other jobs check the duration on Step 3.
+    if (isRipv && confirmIfLongJob()) return;
 
     await continueStep2();
   };
@@ -771,7 +756,10 @@ const IncidentReportFormPage = () => {
 
     setLoading(true);
     try {
-      await persistProgress(3);
+      // Stamped like Time of Arrival; a time already recorded is kept.
+      const timeCompleted = formData.timeCompleted || currentTimeHHMM();
+      setFormData((prev) => ({ ...prev, timeCompleted }));
+      await persistProgress(3, { timeCompleted });
       setCurrentStep(3);
     } catch (error) {
       console.error("Error saving On Scene details:", error);
@@ -815,6 +803,12 @@ const IncidentReportFormPage = () => {
       return;
     }
 
+    if (confirmIfLongJob()) return;
+
+    await continueStep3();
+  };
+
+  const continueStep3 = async () => {
     setLoading(true);
     try {
       await persistProgress(4);
@@ -1000,7 +994,6 @@ const IncidentReportFormPage = () => {
 
         // Reset form
         setFormData(emptyFormData(userProfile));
-        setArrivalFiles([]);
         setDropoffFiles([]);
         uploadPromisesRef.current = {};
         setSourceOtherMode(false);
@@ -1039,14 +1032,12 @@ const IncidentReportFormPage = () => {
     </div>
   );
 
-  // stage is "arrival" (Step 2) or "dropoff" (Step 3) — each gets its own
-  // saved-files filter and its own new-files staging array so the two boxes
-  // never show each other's attachments.
+  // stage tags saved files; older jobs also hold "arrival" ones, left untouched.
   const renderFileUpload = (inputId, label, stage, required = true) => {
     const savedForStage = (formData.files || [])
       .map((file, index) => ({ file, index }))
       .filter(({ file }) => file.stage === stage);
-    const newForStage = filesForStage(stage);
+    const newForStage = dropoffFiles;
 
     return (
       <div>
@@ -1497,6 +1488,7 @@ const IncidentReportFormPage = () => {
 
                   <TimeClearedField
                     label="Cleared"
+                    showNow
                     value={formData.timeCompleted}
                     arrivalTime={formData.timeOfArrival}
                     onChange={handleChange}
@@ -1562,7 +1554,7 @@ const IncidentReportFormPage = () => {
                   )}
                 </div>
 
-                {/* Time of Arrival, Marker Post */}
+                {/* Time of Arrival */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <div>
                     <label className="label">
@@ -1585,107 +1577,7 @@ const IncidentReportFormPage = () => {
                       required
                     />
                   </div>
-
-                  <div>
-                    <label className="label">
-                      <span className="label-text font-semibold mb-2">
-                        Marker Post <span className="text-red-500">*</span>
-                      </span>
-                    </label>
-                    <input
-                      type="text"
-                      name="markerPost"
-                      placeholder="e.g., 2.3"
-                      value={formData.markerPost}
-                      onChange={handleChange}
-                      className="input bg-white border-gray-300 rounded-lg hover:bg-gray-100 w-full"
-                      maxLength={50}
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="label">
-                      <span className="label-text font-semibold mb-2">
-                        Vehicle Type <span className="text-red-500">*</span>
-                        </span>
-                    </label>
-                    <select
-                      name="vehicleType"
-                      value={formData.vehicleType}
-                      onChange={handleChange}
-                      className="select bg-white border-gray-300 rounded-lg hover:bg-gray-100 w-full"
-                      required
-                    >
-                      <option value="">Please select</option>
-                      {VEHICLE_TYPE_OPTIONS.map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
                 </div>
-
-                {/* Track, Affected Lanes */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <label className="label">
-                      <span className="label-text font-semibold mb-2">
-                        Track <span className="text-red-500">*</span>
-                      </span>
-                    </label>
-                    <select
-                      name="track"
-                      value={formData.track}
-                      onChange={handleChange}
-                      className="select bg-white border-gray-300 rounded-lg hover:bg-gray-100 w-full"
-                      required
-                    >
-                      <option value="">Please select</option>
-                      {TRACK_OPTIONS.map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="label">
-                      <span className="label-text font-semibold mb-2">
-                        Affected Lanes <span className="text-red-500">*</span>
-                      </span>
-                    </label>
-                    <select
-                      name="affectedLanes"
-                      value={formData.affectedLanes}
-                      onChange={handleChange}
-                      className="select bg-white border-gray-300 rounded-lg hover:bg-gray-100 w-full"
-                      required
-                    >
-                      <option value="">Please select</option>
-                      {AFFECTED_LANES_OPTIONS.map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {renderFileUpload("file-upload-step2", "Arrival Images", "arrival", false)}
-
-                {/* Time Cleared */}
-                <TimeClearedField
-                  label="Time Cleared"
-                  value={formData.timeCompleted}
-                  arrivalTime={formData.timeOfArrival}
-                  onChange={handleChange}
-                  hint="Record when the scene is cleared."
-                  required
-                  className="w-full md:w-1/3"
-                  submitOnNow
-                />
               </>
             )}
 
@@ -1749,18 +1641,6 @@ const IncidentReportFormPage = () => {
           />
         )}
 
-        {showLongDurationConfirm && (
-          <LongDurationConfirmModal
-            duration={minutesBetween(formData.timeOfArrival, formData.timeCompleted)}
-            arrivalTime={formData.timeOfArrival}
-            clearedTime={formData.timeCompleted}
-            onConfirm={() => {
-              setShowLongDurationConfirm(false);
-              continueStep2();
-            }}
-            onCancel={() => setShowLongDurationConfirm(false)}
-          />
-        )}
       </div>
     );
   };
@@ -1778,6 +1658,80 @@ const IncidentReportFormPage = () => {
         <p className="text-brand-600 text-sm mt-1">
           Record the vehicle details, fault, and condition checks.
         </p>
+      </div>
+
+      {/* Scene Details */}
+      <div>
+        <h3 className="font-semibold text-gray-800 mb-3">Scene Details</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <label className="label">
+              <span className="label-text font-semibold mb-2">
+                Marker Post <span className="text-red-500">*</span>
+              </span>
+            </label>
+            <input
+              type="text"
+              name="markerPost"
+              placeholder="e.g., 2.3"
+              value={formData.markerPost}
+              onChange={handleChange}
+              className="input bg-white border-gray-300 rounded-lg hover:bg-gray-100 w-full"
+              maxLength={50}
+              required
+            />
+          </div>
+          <div>
+            <label className="label">
+              <span className="label-text font-semibold mb-2">
+                Track <span className="text-red-500">*</span>
+              </span>
+            </label>
+            <select
+              name="track"
+              value={formData.track}
+              onChange={handleChange}
+              className="select bg-white border-gray-300 rounded-lg hover:bg-gray-100 w-full"
+              required
+            >
+              <option value="">Please select</option>
+              {TRACK_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label">
+              <span className="label-text font-semibold mb-2">
+                Affected Lanes <span className="text-red-500">*</span>
+              </span>
+            </label>
+            <select
+              name="affectedLanes"
+              value={formData.affectedLanes}
+              onChange={handleChange}
+              className="select bg-white border-gray-300 rounded-lg hover:bg-gray-100 w-full"
+              required
+            >
+              <option value="">Please select</option>
+              {AFFECTED_LANES_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </div>
+          <TimeClearedField
+            label="Time Cleared"
+            value={formData.timeCompleted}
+            arrivalTime={formData.timeOfArrival}
+            onChange={handleChange}
+            hint="Filled in when you tapped Clear Scene."
+            required
+          />
+        </div>
       </div>
 
       {/* Vehicle Details */}
@@ -2373,6 +2327,19 @@ const IncidentReportFormPage = () => {
           </div>
         ) : (
           renderCurrentStep()
+        )}
+        {showLongDurationConfirm && (
+          <LongDurationConfirmModal
+            duration={minutesBetween(formData.timeOfArrival, formData.timeCompleted)}
+            arrivalTime={formData.timeOfArrival}
+            clearedTime={formData.timeCompleted}
+            onConfirm={() => {
+              setShowLongDurationConfirm(false);
+              if (currentStep === 2) continueStep2();
+              else continueStep3();
+            }}
+            onCancel={() => setShowLongDurationConfirm(false)}
+          />
         )}
       </div>
     </Layout>

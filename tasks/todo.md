@@ -169,3 +169,12 @@ Root causes
 - [x] 108/108 tests, endpoint run against a faked Supabase, functions bundle compiles
 - [ ] USER: push to deploy; build Android 1.2 for the reopen fix; check a real phone and the Lense map
 - [ ] Optional: Lense map wording and green "available" pins (lensebychellan repo, untouched)
+
+---
+
+# Task: Move On Scene fields to Drop-Off Sheet (2026-12-07)
+- [x] Step 2 keeps On Scene boxes and Time of Arrival; Clear Scene records Time Cleared
+- [x] Marker Post, Track, Affected Lanes, Time Cleared moved to Step 3; Arrival Images and Step 3 "Now" button removed; RIPV unchanged
+- [x] 108/108 tests, build, mocked browser check of Step 2 to 3
+- [ ] USER: push to deploy; rebuild the Android app
+- [ ] Pre-existing: "Police Lead Incident" tick is never saved (no column)

@@ -74,6 +74,7 @@ export const ShiftTrackingProvider = ({ children }) => {
 
     const onFix = (fix) => {
       if (stopped) return;
+      setDenied(false); // a fix means access came back, e.g. allowed in Settings
       const now = Date.now();
       if (!shouldSendLocation(lastSent, fix, now)) return;
       const sentMark = { lat: fix.lat, lng: fix.lng, sentAt: now };

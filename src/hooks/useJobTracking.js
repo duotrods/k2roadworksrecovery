@@ -27,6 +27,7 @@ export function useJobTracking({ incidentId, userId, operatorName, active }) {
 
     const onFix = (fix) => {
       if (stopped) return;
+      setDeniedFor(null); // a fix means access came back, e.g. allowed in Settings
       const now = Date.now();
       if (!shouldSendLocation(lastSent, fix, now)) return;
       const sentMark = { lat: fix.lat, lng: fix.lng, sentAt: now };

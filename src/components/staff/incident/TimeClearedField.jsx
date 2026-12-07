@@ -1,4 +1,3 @@
-import { flushSync } from "react-dom";
 import { AlertTriangle, Clock } from "lucide-react";
 import {
   minutesBetween,
@@ -7,8 +6,8 @@ import {
   LONG_JOB_MINUTES,
 } from "../../../utils/incidentForm";
 
-// Time Cleared input for Step 2 of the incident form, with a "Now" shortcut
-// and an inline warning when the job looks implausibly long — usually an
+// Time Cleared input for the incident form, with an optional "Now"
+// shortcut and an inline warning when the job looks implausibly long — usually an
 // AM/PM misclick on a 12-hour time picker (01:04 picked instead of 13:04).
 const TimeClearedField = ({
   label,
@@ -18,7 +17,7 @@ const TimeClearedField = ({
   required = false,
   hint,
   className = "w-full",
-  submitOnNow = false,
+  showNow = false,
 }) => {
   const duration = minutesBetween(arrivalTime, value);
   const isLong = duration !== null && duration > LONG_JOB_MINUTES;
@@ -39,25 +38,19 @@ const TimeClearedField = ({
           className={`input bg-white rounded-lg hover:bg-gray-100 flex-1 min-w-0 ${isLong ? "border-amber-400" : "border-gray-300"}`}
           required={required}
         />
-        <button
-          type="button"
-          onClick={(e) => {
-            const { form } = e.currentTarget;
-            // Flush first so the submit handler sees the new time.
-            flushSync(() =>
-              onChange({ target: { name: "timeCompleted", value: currentTimeHHMM() } }),
-            );
-            // Clicking the real button keeps its disabled (saving/uploading) guard.
-            if (submitOnNow && form.checkValidity()) {
-              form.querySelector('[type="submit"]').click();
+        {showNow && (
+          <button
+            type="button"
+            onClick={() =>
+              onChange({ target: { name: "timeCompleted", value: currentTimeHHMM() } })
             }
-          }}
-          className="flex items-center gap-1.5 px-3 rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors"
-          title="Set to the current time"
-        >
-          <Clock className="w-4 h-4" />
-          Now
-        </button>
+            className="flex items-center gap-1.5 px-3 rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors"
+            title="Set to the current time"
+          >
+            <Clock className="w-4 h-4" />
+            Now
+          </button>
+        )}
       </div>
       {isLong ? (
         <p className="flex items-start gap-1.5 text-xs text-amber-600 mt-1">
