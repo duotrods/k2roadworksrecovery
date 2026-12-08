@@ -178,3 +178,10 @@ Root causes
 - [x] 108/108 tests, build, mocked browser check of Step 2 to 3
 - [ ] USER: push to deploy; rebuild the Android app
 - [ ] Pre-existing: "Police Lead Incident" tick is never saved (no column)
+
+---
+
+# Task: Broken photos and signatures from the Android app (2026-12-09)
+- [x] Root cause: CapacitorHttp sends a Blob body as JSON; upload now wraps it in a File (incident and cabin forms)
+- [ ] USER: push, then build and install a new Android version; test one photo and one signature
+- [ ] Find and re-upload affected files (stored objects under 100 bytes); signatures need signing again

@@ -477,7 +477,8 @@ const IncidentReportFormPage = () => {
     const putResponse = await fetch(uploadUrl, {
       method: "PUT",
       headers: { "Content-Type": contentType },
-      body: blob,
+      // Must be a File: the Android app's native fetch sends a plain Blob as JSON.
+      body: new File([blob], fileName, { type: contentType }),
     });
 
     if (!putResponse.ok) {
